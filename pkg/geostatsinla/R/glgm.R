@@ -1,9 +1,8 @@
 setGeneric('glgm', 
 		function(
-				formula, data, cells, 
-				covariates, 
-				priorCI=NULL, shape=1, buffer=0,
-				mesh=FALSE,...) {
+				formula, data, grid, 
+				covariates=NULL, 
+				...) {
 			standardGeneric("glgm")
 		}
 )
@@ -12,206 +11,65 @@ setGeneric('glgm',
 # null formula
 setMethod("glgm", 
 		signature("NULL"), 
-		function(formula=NULL, data,  cells, 
-				covariates=NULL, 
-				priorCI=NULL, shape=1, buffer=0,
-				mesh=FALSE,...) {
-		formula =  1 
-		callGeneric(
-				formula=formula, data=data,
-				cells = cells,
-				covariates=covariates, 
-				priorCI=priorCI,
-				shape=shape,buffer=buffer,
-				mesh=mesh, ...
-		)	
-	}
-)
+ 	gm.nullFormula
+		)
 
 
 setMethod("glgm", 
 		signature("numeric"),  
-		function(formula, data,  cells, 
-				covariates=NULL, 
-				priorCI=NULL, shape=1, buffer=0,
-				mesh=FALSE,...) {
-formula = names(data)[formula]
-callGeneric(
-		formula=formula, data=data,
-		cells = cells,
-		covariates=covariates, 
-		priorCI=priorCI,
-		shape=shape,buffer=buffer,
-		mesh=mesh, ...
-)	
-}
-)
+		gm.numericFormula
+		)
 
 # change character to formula
 setMethod("glgm", 
-		signature(formula="character"),  
-		function(formula, data,  
-				cells, 
-				covariates=NULL, 
-				priorCI=NULL, 
-				shape=1, buffer=0,
-				mesh=FALSE,...) {
-			if(length(names(covariates)))
-				names(covariates) = gsub("[[:punct:]]|[[:space:]]","_", names(covariates))
-			if(length(covariates) & !length(names(covariates))) 
-					names(covariates) = paste("c", 1:length(covariates),sep="")			
-
-			formula = unique(c(formula, names(covariates)))
-				
-			if(length(formula)==1)
-				formula = c(formula, 1)
-			formula = paste(formula[1] , "~",
-					paste(formula[-1], collapse=" + ")
-					)
-			formula = as.formula(formula)
-					
-			callGeneric(
-					formula=formula, data=data,
-					cells = cells,
-					covariates=covariates, 
-					priorCI=priorCI,
-					shape=shape,buffer=buffer,
-					mesh=mesh, ...
-			)	
-		}
-)
+		signature("character"),  
+	gm.characterFormula
+		)
 		
 
 # numeric cells, create raster from data bounding box
 
 setMethod("glgm", 
 		signature("formula", "ANY", "numeric"),
-		function(formula, data,  
-				cells, 
-				covariates=NULL, 
-				priorCI, shape=1, buffer=0,
-				mesh=FALSE,...) {
-			
-			cells = squareRaster(data, cells)
-			
-			callGeneric(
-					formula=formula, data=data,
-					cells = cells,
-					covariates=covariates, 
-					priorCI=priorCI,
-					shape=shape,buffer=buffer,
-					mesh=mesh, ...
-			)
-			
-		}
-)
+		gm.gridNumeric
+		)
 
 
 
 # extrat covariates for data, convert covariates to a stack
 setMethod("glgm", 
 		signature("formula", "Raster", "Raster"),
-		function(formula, data,  cells=data, 
-				covariates=NULL, 
-				priorCI=NULL, shape=1, buffer=0,
-				mesh=FALSE,...) {
-
-			cellsBoth = cellsBuffer(cells, buffer)			
-			cells = cellsBoth$small
-			
-			method = resampleMethods(formula, covariates)
-			
-			if(!is.null(covariates)) {
-				covariates = stackRasterList(covariates, cells, method=method)
-				notInData = which(! (names(covariatesData) %in% names(data)))
-				if(length(notInData)) {
-					covariatesData = covaraites[[notInData]]
-					if(!compareRaster(data, cells, res=TRUE)) {
-						covariatesData = stackRasterList(covariatesData, data, 
-								method=method[names(covariatesData)])
-					}
-					data = stack(data, covariatesData)
-				}
-
-			}
-			
-			covariates = stack(cells, covariates)
-			covariates = as(covariates, "data.frame")
-			
-			if(any(res(data)>1.5*res(cells)))
-				warning("data is coarser than cells")
-
-			data = stack(data, resample(cells, data, method='ngb'))	
-			data = as(data, "data.frame")
-
-			callGeneric(
-					formula=formula, data=data,
-					cells = cells,
-					covariates=covariates, 
-					priorCI=priorCI,
-					shape=shape,buffer=buffer,
-					mesh=mesh, ...
-			)
-			
-			
-		}
-)
+		gm.dataRaster
+		)
 
 
 
 setMethod("glgm", 
-		signature("formula", "Spatial", "Raster"),
-		function(formula, data,  cells=data, 
-				covariates=NULL, 
-				priorCI=NULL, shape=1, buffer=0,
-				mesh=FALSE,...) {
+		signature("formula", "Spatial", "Raster", "list"),
+		gm.dataSpatial
+		)
 
-			cellsBoth = cellsBuffer(cells, buffer)			
-			cells = cellsBoth$small
+setMethod("glgm", 
+				signature("formula", "Spatial", "Raster", "Raster"),
+				gm.dataSpatial
+		)
+		
+setMethod("glgm", 
+		
+				signature("formula", "Spatial", "Raster", "data.frame"),
+				function(formula, data, grid, covariates, ...) {
 
-			if(!is.null(covariates)) {
-				# extract covariates
-					notInData = names(covariates)[
-							!(names(covariates) %in% names(data))
-					]
-					for(D in notInData) {
-						if(!.compareCRS(covariates[[D]], data, unknown=TRUE) ) {
-							if(require('rgdal', quietly=TRUE ) ) { 
-							data[[D]] = raster::extract(covariates[[D]], 
-									spTransform(data, CRSobj=CRS(projection(covariates[[D]]))))
-						} else warning("need rgdal if covariates and data are different projections")
-					} else {
-							data[[D]] = raster::extract(covariates[[D]], 
-									data) 
-					}
-			} # end covariate not null
+		dataDF = data@data
 
-
-			rmethod = resampleMethods(formula, covariates)
-			covariates = stackRasterList(covariates, cells, method=rmethod)
-			covariates = stack(cells, covariates)
-			covariates = as(covariates, "SpatialPointsDataFrame")
-			covariates = covariates@data
-		} else {
-			covariates = data.frame()
-		}
-
-		data$space = extract(cells, data) 
-			data = data@data
-
-			callGeneric(
-					formula=formula, data=data,
-					cells = cells,
-					covariates=covariates, 
-					priorCI=priorCI,
-					shape=shape,buffer=buffer,
-					mesh=mesh, ...
-			)
-			
-			
-		}
-)
-
+		callGeneric(
+			formula=formula, data=dataDF,
+			grid = grid,
+			covariates=covariates, 
+			...
+	)
+}
+	)
+		
 
 #################
 #### the real work
@@ -220,21 +78,21 @@ setMethod("glgm",
 
 setMethod("glgm", 
 		signature("formula", "data.frame", "Raster", "data.frame"), 
-		function(formula, data,  cells, 
+		function(formula, data,  grid, 
 				covariates=data.frame(), 
 				priorCI=NULL, shape=1, 
 				mesh=FALSE,...) {
 
 			
 			
-			if(!any(names(cells)=='space'))
-				warning("cells must have a layer called space with inla cell ID's")
+			if(!any(names(grid)=='space'))
+				warning("grid must have a layer called space with inla cell ID's")
 
 
 			if(!all(all.vars(formula)%in% names(data)))
 				warning("some covariates seem to be missing: formula ", paste(all.vars(formula), collapse=" "), ", data: ", paste(names(data), collapse=" "))
 			
-			cells = trim(cells[['space']])
+			cells = trim(grid[['space']])
 			firstCell = values(cells)[1]
 			cellDim = dim(cells)[1:2]
 			# first cell = 2 * buffer^2 + ncolSmall * buffer + buffer
@@ -435,9 +293,6 @@ formulaForLincombs = gsub("\\+[[:space:]]?$", "", formulaForLincombs)
 	thelincombs=list()	
 	lincombMat[lincombMat==0] = NA
 
-	data <<- data
-	lincombMat <<- lincombMat
-	
 	for(D in 1:nrow(lincombMat)) {
 		thisrow = lincombMat[D, ]
 		thisrow = as.list(thisrow[!is.na(thisrow)  ])

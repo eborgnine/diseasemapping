@@ -1,5 +1,18 @@
-\name{glgm}
+\name{glgm-methods}
+\docType{methods}
 \alias{glgm}
+\alias{glgm-methods}
+\alias{glgm,NULL,ANY,ANY,ANY-method}
+\alias{glgm,numeric,ANY,ANY,ANY-method}
+\alias{glgm,character,ANY,ANY,ANY-method}
+\alias{glgm,formula,ANY,numeric,ANY-method}
+\alias{glgm,formula,Raster,Raster,ANY-method}
+\alias{glgm,formula,Spatial,Raster,Raster-method}
+\alias{glgm,formula,Spatial,Raster,list-method}
+\alias{glgm,formula,Spatial,Raster,data.frame-method}
+\alias{glgm,formula,data.frame,Raster,data.frame-method}
+
+
 \alias{lgcp}
 \alias{geostatsinla-package}
 
@@ -10,9 +23,32 @@ Generalized Linear Geostatistical Models
 Fits a generalized linear geostatistical model or a log-Gaussian Cox process
 using   \code{\link[INLA]{inla}} }
 \usage{
-glgm(data,  cells, covariates=NULL, formula=NULL, priorCI=NULL, 
-shape=1, buffer = 0, mesh=FALSE,...)
-lgcp(data,  cells, covariates=NULL, formula=NULL, priorCI=NULL, 
+\S4method{glgm}{NULL,ANY,ANY,ANY}(formula=NULL, data,  grid, 
+				covariates, 
+				...)
+\S4method{glgm}{numeric,ANY,ANY,ANY}(formula, data,  grid, 
+				covariates, 
+				...)
+\S4method{glgm}{character,ANY,ANY,ANY}(formula, data,  grid, 
+				covariates, 
+				p...)
+\S4method{glgm}{formula,ANY,numeric,ANY}(formula, data,  grid, 
+				covariates, 
+				...)
+\S4method{glgm}{formula,Raster,Raster,ANY}(formula, data,  grid, 
+				covariates=NULL, buffer=0,
+				...)
+\S4method{glgm}{formula,Spatial,Raster,list}(formula, data,  grid, 
+				covariates=list(), buffer=0,
+				...)
+\S4method{glgm}{formula,Spatial,Raster,Raster}(formula, data,  grid, 
+				covariates=list(), buffer=0,
+				...)
+\S4method{glgm}{formula,data.frame,Raster,data.frame}(formula, data,  grid, 
+				covariates=data.frame(), 
+				shape=1, priorCI=NULL, 
+				mesh=FALSE,...) 
+lgcp(data,  grid, covariates=NULL, formula=NULL, priorCI=NULL, 
 shape=1, buffer = 0, mesh=FALSE,...)
 }
  
@@ -77,7 +113,7 @@ for the range and standard deviation parameters respectively,
 require("geostatsp")
 data("swissRain")
 swissRain$lograin = log(swissRain$rain)
-swissFit =  glgm(swissRain, cells=30, formula="lograin",
+swissFit =  glgm(formula="lograin", data=swissRain, cells=30, 
 	covariates=swissAltitude, family="gaussian", buffer=20000,
 	priorCI=list(sd=c(0.01, 5), range=c(50000,500000),
 		sdNugget = c(0.01, 5)), 

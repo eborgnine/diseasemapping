@@ -6,7 +6,7 @@ require('geostatsinla')
 if(require('geostatsp', quietly=TRUE) & require("INLA", quietly=TRUE)) {
 data('swissRain')
 swissRain$lograin = log(swissRain$rain)
-swissFit =  glgm(formula="lograin", data=swissRain, cells=Ncell, 
+swissFit =  glgm("lograin", swissRain, Ncell, 
 		covariates=swissAltitude, family="gaussian", buffer=20000,
 		priorCI=list(sd=c(0.2, 2), range=c(50000,500000)), 
 		control.mode=list(theta=c(1.9,0.15,2.6),restart=TRUE),
@@ -24,7 +24,7 @@ plot(swissExcP, breaks = c(0, 0.2, 0.8, 0.95, 1.00001),
 plot(swissBorder, add=TRUE)		
 
 # intercept only
-swissFit =  glgm(lograin~1,swissRain, cells=Ncell, 
+swissFit =  glgm(lograin~1,swissRain, Ncell, 
 		covariates=swissAltitude, family="gaussian", buffer=20000,
 		priorCI=list(sd=c(0.2, 2), range=c(50000,500000)), 
 		control.mode=list(theta=c(1.9,0.15,2.6),restart=TRUE),
@@ -44,7 +44,7 @@ swissFit$parameters$summary
 # now with formula
 swissFit =  glgm(lograin~ CHE_alt,
 		swissRain, 
-		cells=Ncell, 
+		Ncell, 
 		covariates=swissAltitude, family="gaussian", buffer=20000,
 		priorCI=list(sd=c(0.2, 2), range=c(50000,500000)), 
 		control.mode=list(theta=c(1.9,0.15,2.6),restart=TRUE),
@@ -55,7 +55,7 @@ swissFit$parameters$summary
 
 # formula, named list elements
 swissFit =  glgm(lograin~ elev,
-		swissRain, cells=Ncell, 
+		swissRain, Ncell, 
 		covariates=list(elev=swissAltitude), 
 		family="gaussian", buffer=20000,
 		priorCI=list(sd=c(0.2, 2), range=c(50000,500000)), 
@@ -66,8 +66,8 @@ swissFit =  glgm(lograin~ elev,
 swissFit$parameters$summary
 
 # categorical covariates
-swissFit =  glgm(swissRain, cells=Ncell, 
-formula=lograin ~ elev + factor(land),
+swissFit =  glgm(lograin ~ elev + factor(land),
+		swissRain, Ncell, 
 covariates=list(elev=swissAltitude,land=swissLandType), 
 family="gaussian", buffer=20000,
 priorCI=list(sd=c(0.2, 2), range=c(50000,500000)), 
@@ -76,14 +76,15 @@ control.family=list(hyper=list(prec=list(prior="loggamma",
 						param=c(.1, .1))))
 )
 swissFit$parameters$summary
+table(swissFit$inla$.args$data$land)
 plot(swissFit$raster[['predict.mean']])
 
 # put some missing values in covaritates
+# also don't put factor() in formula
 temp = values(swissAltitude)
 temp[seq(10000,12000)] = NA
 values(swissAltitude) = temp
-swissFit =  glgm(swissRain, cells=Ncell, 
-		formula=rain ~ elev + factor(land),
+swissFit =  glgm(rain ~ elev + land,swissRain,  Ncell, 
 		covariates=list(elev=swissAltitude,land=swissLandType), 
 		family="gaussian", buffer=20000,
 		priorCI=list(sd=c(0.2, 2), range=c(50000,500000)), 
@@ -91,6 +92,9 @@ swissFit =  glgm(swissRain, cells=Ncell,
 		control.family=list(hyper=list(prec=list(prior="loggamma", 
 								param=c(.1, .1))))
 )
+swissFit$parameters$summary
+
+
 
 data('loaloa')
 rcl = rbind(
@@ -100,7 +104,8 @@ rcl = rbind(
 		c(9,8),
 		# croplands and urban changed to crop/natural mosaid
 		c(12,14),c(13,14))
-ltLoa = reclassify(ltLoa, rcl)
+ltLoaR = reclassify(ltLoa, rcl)
+levels(ltLoaR) = levels(ltLoa)
 
  
 elevationLoa = elevationLoa - 750
@@ -108,11 +113,13 @@ elevLow = reclassify(elevationLoa, c(0, Inf, 0))
 elevHigh = reclassify(elevationLoa, c(-Inf, 0, 0))
 
  covList = list(elLow = elevLow, elHigh = elevHigh, 
-		land = ltLoa, evi=eviLoa)
+		land = ltLoaR, evi=eviLoa)
 
- loaFit = glgm(loaloa,
-		formula=y ~ factor(land) + evi + elHigh + elLow, #+ f(villageID,model="iid"),
-		family="binomial", Ntrials = loaloa$N,cells=Ncell, 
+ loaFit = glgm(
+		 y ~ land + evi + elHigh + elLow, #+ f(villageID,model="iid"),
+		 loaloa,
+		  Ncell, 
+		family="binomial", Ntrials = loaloa$N,
 		covariates=covList, shape=2, buffer=25000,
 		priorCI = list(sd=c(0.2, 4), range=c(20000,500000)))
 
@@ -123,7 +130,7 @@ plot(loaFit$raster[["predict.invlogit"]])
 dev.off()
 
 # prior for observation standard deviation
-swissFit =  glgm(swissRain, cells=Ncell, formula="lograin",
+swissFit =  glgm( formula="lograin",data=swissRain, cells=Ncell,
 		covariates=swissAltitude, family="gaussian", buffer=20000,
 		priorCI=list(sd=c(0.1, 2), range=c(50000,500000), 
 				sdNugget=c(0.1, 2)), 
