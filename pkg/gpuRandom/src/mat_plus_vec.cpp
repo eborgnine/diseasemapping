@@ -95,6 +95,9 @@ void matrix_vectors_sum(
   viennacl::ocl::kernel &matrix_plus_vectorsKernel = my_prog.get_kernel("matrix_add_vector");
   matrix_plus_vectorsKernel.global_work_size(0, numWorkItems[0]);
   matrix_plus_vectorsKernel.global_work_size(1, numWorkItems[1]);
+  matrix_plus_vectorsKernel.local_work_size(0, 1L);
+  matrix_plus_vectorsKernel.local_work_size(1, 1L);
+  
   
   viennacl::ocl::enqueue(matrix_plus_vectorsKernel(matrix, rowvector, colvector, constant, sum) );
   
