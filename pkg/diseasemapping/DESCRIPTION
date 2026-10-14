@@ -19,6 +19,9 @@ Authors@R: c(person("Patrick", "Brown",
              person("Lutong", "Zhou", role = "aut") 
              )
 Additional_repositories: https://inla.r-inla-download.org/R/testing
+URL: https://github.com/eborgnine/diseasemapping,
+    https://eborgnine.github.io/diseasemapping/
+BugReports: https://github.com/eborgnine/diseasemapping/issues
 Description: Formatting of population and case data, calculation of Standardized
     Incidence Ratios, and fitting the BYM model using 'INLA'. For details see Brown (2015) <doi:10.18637/jss.v063.i12>. 
 License: GPL

@@ -9,7 +9,7 @@
 
 This document will be incomplete if there is no
 internet connection when this document is compiled.  The full document is at
-[diseasemapping.r-forge.r-project.org](http://diseasemapping.r-forge.r-project.org).
+[eborgnine.github.io/diseasemapping](https://eborgnine.github.io/diseasemapping/).
 
 See [mc.bbbike.org/mc](http://mc.bbbike.org/mc/) for examples more map tiles 
 (not all of which are compatible with `mapmisc`).

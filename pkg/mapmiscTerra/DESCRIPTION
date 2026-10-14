@@ -13,9 +13,9 @@ Authors@R: c(person("Patrick", "Brown",
 Description: Provides a minimal, light-weight set of tools for producing nice looking maps in R, with support for map projections.  See Brown (2016) <doi:10.32614/RJ-2016-005>.
 License: GPL (>= 2)
 Encoding: UTF-8
-URL: https://diseasemapping.r-forge.r-project.org/,
-    https://r-forge.r-project.org/projects/diseasemapping/
-BugReports: https://r-forge.r-project.org/projects/diseasemapping/
+URL: https://github.com/eborgnine/diseasemapping,
+    https://eborgnine.github.io/diseasemapping/
+BugReports: https://github.com/eborgnine/diseasemapping/issues
 LazyData: true
 LazyDataCompression: xz
 VignetteBuilder: knitr

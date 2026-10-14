@@ -34,8 +34,8 @@ Description: Geostatistical modelling facilities using 'SpatRaster' and 'SpatVec
     geostatistical models use Maximum Likelihood Estimation.  For details see Brown (2015) <doi:10.18637/jss.v063.i12>. The 'RandomFields' package is available at <https://web.archive.org/web/20250719184025/https://www.wim.uni-mannheim.de/schlather/publications/software> and <https://github.com/cran/RandomFields>.
 License: GPL (>= 2)
 Encoding: UTF-8
-URL: https://diseasemapping.r-forge.r-project.org/,
-    https://r-forge.r-project.org/projects/diseasemapping/
-BugReports: https://r-forge.r-project.org/projects/diseasemapping/
+URL: https://github.com/eborgnine/diseasemapping,
+    https://eborgnine.github.io/diseasemapping/
+BugReports: https://github.com/eborgnine/diseasemapping/issues
 NeedsCompilation: yes
 VignetteBuilder: knitr

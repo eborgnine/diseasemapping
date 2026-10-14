@@ -70,7 +70,7 @@ options(mapmiscVerbose = TRUE)
 
 This document will be incomplete if there is no
 internet connection when this document is compiled.  The full document is at
-\url{https://diseasemapping.r-forge.r-project.org/}.
+\url{https://eborgnine.github.io/diseasemapping/}.
 
 \section{Introduction}
 
@@ -122,7 +122,7 @@ crs(nldTiles, proj=TRUE)
 crs(meuse, proj=TRUE)
 @
 Maps which can be downloaded are shown at
-\url{https://diseasemapping.r-forge.r-project.org/}
+\url{https://eborgnine.github.io/diseasemapping/}
 
 
 

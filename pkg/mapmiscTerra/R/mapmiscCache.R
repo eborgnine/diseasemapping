@@ -21,7 +21,7 @@ downloadFileMapmisc = function(url, destfile, ...) {
     "mapmisc/",
     tryCatch(as.character(utils::packageVersion("mapmisc")),
       error = function(e) "devel"),
-    " (https://diseasemapping.r-forge.r-project.org/; R package)"
+    " (https://eborgnine.github.io/diseasemapping/; R package)"
   )
   headers = dots$headers
   if(is.null(headers)) headers = character()

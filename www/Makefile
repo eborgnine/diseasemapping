@@ -59,7 +59,7 @@ test_existing_cache_%.tex: %.Rnw
 	R --slave -e "fact=2;mapmiscCachePath=file.path(getwd(), 'mapmiscCache');mapmiscCacheReadOnly=FALSE;knitr::knit('$<', '$@')" 
 	
 %.html: %.md
-	pandoc --smart --standalone --to=html5 --css=http://diseasemapping.r-forge.r-project.org/webpage.css --output=$@ $<	
+	pandoc --smart --standalone --to=html5 --css=webpage.css --output=$@ $<	
 
 
 

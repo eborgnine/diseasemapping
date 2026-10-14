@@ -31,7 +31,7 @@ Downloads map tiles from Openstreetmap.org and other servers.
 \item{zoom	}{
 the zoom level, when missing it will be determined by maxTiles.}
 \item{path}{	
-Source of map tiles, see \url{http://diseasemapping.r-forge.r-project.org/mapLayers.html}.}
+Source of map tiles, see \url{https://eborgnine.github.io/diseasemapping/mapLayers.html}.}
 \item{maxTiles}{	
 If zoom is missing, zoom will be chosen such that the 
 number of map tiles is less than or equl to this number.}

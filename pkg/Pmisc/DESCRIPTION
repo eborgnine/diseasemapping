@@ -27,7 +27,8 @@ Enhances:
 Author: Patrick Brown <patrick.brown@utoronto.ca>[aut, cre]
 Maintainer: Patrick Brown <patrick.brown@utoronto.ca>
 Description: Various utilities for files and documents.
-URL: http://r-forge.r-project.org/projects/diseasemapping/
+URL: https://github.com/eborgnine/diseasemapping
+BugReports: https://github.com/eborgnine/diseasemapping/issues
 Additional_repositories: https://www.math.ntnu.no/inla/R/stable/
 License: GPL
 VignetteBuilder: knitr
