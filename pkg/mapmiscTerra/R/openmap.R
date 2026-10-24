@@ -60,6 +60,22 @@ osmTiles = function(name, xyz, suffix) {
 
 
 
+# One cell index per feature. crds() drops points that did not project
+# (NA coordinates), so cellFromXY() is shorter than the SpatVector and
+# [$<-] warns and recycles. geom() keeps those points.
+.openmapCellIndex = function(x, points) {
+  pointGeom = terra::geom(points)
+  cells = rep(NA_real_, nrow(points))
+  ok = which(!is.na(pointGeom[, 'x']) & !is.na(pointGeom[, 'y']))
+  if(length(ok)) {
+    cells[pointGeom[ok, 'geom']] = terra::cellFromXY(
+      x, pointGeom[ok, c('x', 'y'), drop=FALSE]
+    )
+  }
+  cells
+}
+
+
 openmap = function(
   x, 
   zoom, 
@@ -314,7 +330,7 @@ thePoles = as.matrix(expand.grid(seq(-170, 180, len=100),
 thePoles = vect(thePoles, crs=crsLL, 
   atts = data.frame(pole=c('south','north')[1+(thePoles[,2]>0)]))
 thePolesTrans = suppressWarnings(terra::project(thePoles, crs(result)))
-thePolesTrans$cell = terra::cellFromXY(result, terra::crds(thePolesTrans))
+thePolesTrans$cell = .openmapCellIndex(result, thePolesTrans)
 thePolesTrans = thePolesTrans[!is.na(thePolesTrans$cell)]
 thePolesTrans = thePolesTrans[!duplicated(thePolesTrans$cell), ,drop=FALSE]
 

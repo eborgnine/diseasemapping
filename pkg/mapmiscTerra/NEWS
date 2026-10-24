@@ -1,3 +1,10 @@
+CHANGES IN mapmisc VERSION 2.1.5 (unreleased)
+
+    o openmap() no longer warns "[$<-] replacement is not a multiple of
+      the number of rows" while filling cells near the poles. Points that
+      do not project, such as the south pole in a Lambert conformal conic,
+      are left empty instead of a shorter cell index being recycled.
+
 CHANGES IN mapmisc VERSION 2.1.4
 
     o Documentation updated for terra (SpatVector / SpatRaster); geocode()

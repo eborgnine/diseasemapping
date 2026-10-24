@@ -32,6 +32,9 @@ echo '<?xml version="1.0" encoding="UTF-8"?>';
 
 <h1> Geostatsp and diseasemapping</h1>
 
+<p><strong>Development has moved to <a href="https://github.com/eborgnine/diseasemapping">github.com/eborgnine/diseasemapping</a>.</strong>
+Project pages are at <a href="https://eborgnine.github.io/diseasemapping/">eborgnine.github.io/diseasemapping</a>.</p>
+
 <p> Web pages for geostatsp, geostatsinla, diseasemapping, and mapmisc packages</p>
 
 

@@ -2,6 +2,48 @@
 options(warn=1)
 library('mapmisc')
 
+# Offline: south pole does not project to a Lambert conformal conic, and
+# crds() then returns fewer rows than the point vector. Cell indexes must
+# still line up, with those points left NA, and must match the old
+# crds() result when every point does project.
+pole_xy = as.matrix(expand.grid(
+  seq(-170, 180, len=100),
+  as.vector(outer(c(-1, 1), seq(83, 90, len=201)))
+))
+pole_pts = vect(
+  pole_xy, crs=crsLL,
+  atts=data.frame(pole=c('south', 'north')[1 + (pole_xy[, 2] > 0)])
+)
+refuse_row_warning = function(expr) {
+  withCallingHandlers(
+    expr,
+    warning=function(w) {
+      if(grepl("not a multiple of the number of rows", conditionMessage(w))) {
+        stop(conditionMessage(w), call.=FALSE)
+      }
+    }
+  )
+}
+lcc_rast = rast(ext(-5e5, 5e5, -6e5, 7e5), resolution=1e5, crs="EPSG:4839")
+pole_lcc = suppressWarnings(project(pole_pts, "EPSG:4839"))
+pole_lcc$cell = refuse_row_warning(
+  mapmisc:::.openmapCellIndex(lcc_rast, pole_lcc)
+)
+pole_geom = geom(pole_lcc)
+pole_ok = which(!is.na(pole_geom[, 'x']) & !is.na(pole_geom[, 'y']))
+stopifnot(length(pole_lcc$cell) == nrow(pole_lcc))
+stopifnot(all(is.na(pole_lcc$cell[crds(pole_pts)[, 2] == -90])))
+stopifnot(identical(
+  pole_lcc$cell[pole_geom[pole_ok, 'geom']],
+  cellFromXY(lcc_rast, pole_geom[pole_ok, c('x', 'y'), drop=FALSE])
+))
+ll_rast = rast(ext(-180, 180, -90, 90), resolution=5, crs=crsLL)
+pole_ll = suppressWarnings(project(pole_pts, crsLL))
+pole_ll_cells = refuse_row_warning(
+  mapmisc:::.openmapCellIndex(ll_rast, pole_ll)
+)
+stopifnot(identical(pole_ll_cells, cellFromXY(ll_rast, crds(pole_ll))))
+
 #if(!exists('mapmiscCachePath'))
 #  mapmiscCachePath = system.file('extdata', package='mapmisc')
 
@@ -201,4 +243,23 @@ print(12)
   
 
   
+  # Projected, non-Mercator output. Same arguments as the Germany knot map:
+  # EPSG:4839, zoom 5, fact 2, 200 km buffer. Pole filling must not warn.
+  germany_ll = vect(
+    cbind(c(5.9, 15, 15, 5.9), c(47.3, 47.3, 55.1, 55.1)),
+    type='polygons', crs=crsLL
+  )
+  germany_lcc = project(germany_ll, 'EPSG:4839')
+  coarse = rast(
+    extend(ext(germany_lcc), 150 * 1000),
+    resolution=100 * 1000, crs='EPSG:4839'
+  )
+  germany_tiles = refuse_row_warning(openmap(
+    coarse, zoom=5, fact=2, buffer=200 * 1000, verbose=TRUE
+  ))
+  stopifnot(same.crs(germany_tiles, coarse))
+  stopifnot(!all(is.na(values(germany_tiles))))
+  map.new(coarse, buffer=0)
+  plot(germany_tiles, add=TRUE)
+
   if(!interactive()) dev.off()
