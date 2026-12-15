@@ -32,7 +32,7 @@ jobs:
 
       - name: Check geostatsp and mapmisc
         run: |
-          docker run --rm \
+          docker run --rm -i \
             -v "${PWD}:/work" \
             -w /work \
             -e UBSAN_OPTIONS=print_stacktrace=1 \
