@@ -1,0 +1,91 @@
+# Clang UndefinedBehaviorSanitizer check for geostatsp and mapmisc.
+# Uses the R-hub container that matches CRAN's clang-UBSAN additional check:
+# R is instrumented, and geostatsp's C code is compiled with -fsanitize=undefined.
+# The job fails on a normal R CMD check error and on any "runtime error:" line,
+# which is how UBSan reports undefined behaviour without aborting.
+
+name: UBSan
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "pkg/geostatsp/**"
+      - "pkg/mapmiscTerra/**"
+      - ".github/workflows/ubsan.yml"
+  pull_request:
+    paths:
+      - "pkg/geostatsp/**"
+      - "pkg/mapmiscTerra/**"
+      - ".github/workflows/ubsan.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  clang-ubsan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check geostatsp and mapmisc
+        run: |
+          docker run --rm \
+            -v "${PWD}:/work" \
+            -w /work \
+            -e UBSAN_OPTIONS=print_stacktrace=1 \
+            -e _R_CHECK_FORCE_SUGGESTS_=false \
+            -e _R_CHECK_LIMIT_CORES_=true \
+            -e OMP_NUM_THREADS=2 \
+            -e OPENBLAS_NUM_THREADS=2 \
+            ghcr.io/r-hub/containers/clang-ubsan:latest \
+            bash -s << 'EOF'
+          set -uo pipefail
+
+          R -q -e 'pak::pkg_install(c(
+            "Matrix", "terra", "abind", "numDeriv", "pracma", "testthat",
+            "geosphere", "RColorBrewer", "classInt"
+          ))' || exit 1
+
+          check_one() {
+            local dir="$1"
+            local name="$2"
+            local check_status=0
+            local ubsan=0
+            echo "::group::${name}"
+            if ! R CMD build "${dir}" --no-build-vignettes; then
+              echo "::endgroup::"
+              return 1
+            fi
+            R CMD check --no-manual --ignore-vignettes "${name}"_*.tar.gz || check_status=$?
+            if [ -d "${name}.Rcheck" ] && grep -RIn "runtime error:" "${name}.Rcheck"; then
+              echo "::error::UndefinedBehaviorSanitizer reported undefined behaviour in ${name}"
+              ubsan=1
+            elif [ -d "${name}.Rcheck" ]; then
+              echo "CLEAN: no UBSan runtime error in ${name}"
+            fi
+            echo "::endgroup::"
+            [ "${check_status}" -eq 0 ] && [ "${ubsan}" -eq 0 ]
+          }
+
+          status=0
+          check_one pkg/geostatsp geostatsp || status=1
+          check_one pkg/mapmiscTerra mapmisc || status=1
+          exit "${status}"
+          EOF
+
+      - name: Restore workspace ownership
+        if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" .
+
+      - name: Upload check logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ubsan-Rcheck
+          path: |
+            geostatsp.Rcheck/**
+            mapmisc.Rcheck/**
+          if-no-files-found: ignore
