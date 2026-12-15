@@ -1,3 +1,8 @@
+CHANGES IN geostatsp VERSION 2.2.2
+
+    o Description no longer says where to obtain non-CRAN packages.
+      Additional_repositories is enough for that.
+
 CHANGES IN geostatsp VERSION 2.2.1
 
     o Stop RFsimulate examples/tests from unsetting OMP/KMP thread limits
