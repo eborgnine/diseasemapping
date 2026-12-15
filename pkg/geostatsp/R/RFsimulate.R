@@ -33,13 +33,20 @@ RFsimulateRandomFields = function(model, x, data = NULL,
 
   if (inherits(x, "SpatRaster")) {
     args$x = x
+    # spConform=TRUE asks RandomFields to build a SpatRaster. That path
+    # fails for n>1 (values matrix does not match the raster). The bare
+    # array is [x, y, sim], with y index 1 at the south; terra rows start
+    # at the north.
+    args$spConform = FALSE
     res = do.call(RandomFields::RFsimulate, args)
-    if (!inherits(res, "SpatRaster")) {
-      out = rast(x, nlyrs = n)
-      values(out) = res
-      res = out
-    }
-    return(res)
+    if (length(dim(res)) == 2L)
+      res = array(res, dim = c(dim(res), 1L))
+    nsim = dim(res)[3]
+    yrev = rev(seq_len(dim(res)[2]))
+    vals = matrix(NA_real_, nrow = ncell(x), ncol = nsim)
+    for (k in seq_len(nsim))
+      vals[, k] = as.vector(res[, yrev, k])
+    return(rast(x, nlyrs = nsim, vals = vals))
   }
 
   if (inherits(x, "SpatVector")) {
