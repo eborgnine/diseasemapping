@@ -25,13 +25,16 @@ Enhances:
     geoR, 
     mvtnorm 
 LinkingTo: Matrix (>= 1.6-2)
-Additional_repositories: https://inla.r-inla-download.org/R/testing
+Additional_repositories: https://inla.r-inla-download.org/R/testing,
+    https://eborgnine.r-universe.dev
 Authors@R: person("Patrick", "Brown", 
                     role = c("aut", "cre","cph"),
                      email = "patrick.borgnine@gmail.com")
 Description: Geostatistical modelling facilities using 'SpatRaster' and 'SpatVector'
     objects are provided. Non-Gaussian models are fit using 'INLA', and Gaussian
-    geostatistical models use Maximum Likelihood Estimation.  For details see Brown (2015) <doi:10.18637/jss.v063.i12>. The 'RandomFields' package is available at <https://web.archive.org/web/20250719184025/https://www.wim.uni-mannheim.de/schlather/publications/software> and <https://github.com/cran/RandomFields>.
+    geostatistical models use Maximum Likelihood Estimation.  For details see Brown (2015) <doi:10.18637/jss.v063.i12>.
+    'RandomFields' and its dependency 'RandomFieldsUtils' are available from
+    <https://eborgnine.r-universe.dev>.
 License: GPL (>= 2)
 Encoding: UTF-8
 URL: https://github.com/eborgnine/diseasemapping,

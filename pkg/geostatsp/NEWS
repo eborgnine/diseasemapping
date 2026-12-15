@@ -5,6 +5,8 @@ CHANGES IN geostatsp VERSION 2.2.1
     o Cap additional BLAS/OpenMP env vars in .onLoad under _R_CHECK_LIMIT_CORES_.
     o matern.SpatRaster uses as.points(..., na.rm=FALSE) so empty template
       rasters still yield one point per cell.
+    o RandomFields and its dependency RandomFieldsUtils are available from
+      https://eborgnine.r-universe.dev (Additional_repositories).
 
 CHANGES IN geostatsp VERSION 2.2.0
 
