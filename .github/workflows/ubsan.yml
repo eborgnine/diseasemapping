@@ -1,8 +1,10 @@
-# Clang UndefinedBehaviorSanitizer check for geostatsp and mapmisc.
-# Uses the R-hub container that matches CRAN's clang-UBSAN additional check:
-# R is instrumented, and geostatsp's C code is compiled with -fsanitize=undefined.
-# The job fails on a normal R CMD check error and on any "runtime error:" line,
-# which is how UBSan reports undefined behaviour without aborting.
+# Clang sanitizer check for geostatsp and mapmisc.
+# rocker/r-devel-ubsan-clang builds R with clang -fsanitize=address,undefined
+# and the system libstdc++, so terra can link Ubuntu/Debian GDAL.
+# The R-hub clang-ubsan image uses libc++ and its terra build fails to load
+# with an undefined GDALGroup::ResolveMDArray symbol.
+# The instrumented binary is RD, not R. The job fails on an R CMD check error
+# and on UBSan "runtime error:" or AddressSanitizer reports.
 
 name: UBSan
 
@@ -26,28 +28,41 @@ permissions:
 jobs:
   clang-ubsan:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
 
       - name: Check geostatsp and mapmisc
         run: |
           docker run --rm -i \
+            --cap-add SYS_PTRACE \
             -v "${PWD}:/work" \
             -w /work \
+            -e DEBIAN_FRONTEND=noninteractive \
+            -e ASAN_OPTIONS=detect_leaks=0 \
             -e UBSAN_OPTIONS=print_stacktrace=1 \
             -e _R_CHECK_FORCE_SUGGESTS_=false \
             -e _R_CHECK_LIMIT_CORES_=true \
             -e OMP_NUM_THREADS=2 \
             -e OPENBLAS_NUM_THREADS=2 \
-            ghcr.io/r-hub/containers/clang-ubsan:latest \
+            rocker/r-devel-ubsan-clang:latest \
             bash -s << 'EOF'
           set -uo pipefail
 
-          R -q -e 'pak::pkg_install(c(
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            libgdal-dev gdal-bin libgeos-dev libproj-dev libsqlite3-dev \
+            libudunits2-dev \
+            || exit 1
+
+          RD -q -e 'pkgs <- c(
             "Matrix", "terra", "abind", "numDeriv", "pracma", "testthat",
             "geosphere", "RColorBrewer", "classInt"
-          ))' || exit 1
+          )
+          install.packages(pkgs, Ncpus = 2)
+          miss <- setdiff(pkgs, rownames(installed.packages()))
+          if (length(miss)) stop("Failed to install: ", paste(miss, collapse = ", "), call. = FALSE)' \
+            || exit 1
 
           check_one() {
             local dir="$1"
@@ -55,16 +70,16 @@ jobs:
             local check_status=0
             local ubsan=0
             echo "::group::${name}"
-            if ! R CMD build "${dir}" --no-build-vignettes; then
+            if ! RD CMD build "${dir}" --no-build-vignettes; then
               echo "::endgroup::"
               return 1
             fi
-            R CMD check --no-manual --ignore-vignettes "${name}"_*.tar.gz || check_status=$?
-            if [ -d "${name}.Rcheck" ] && grep -RIn "runtime error:" "${name}.Rcheck"; then
-              echo "::error::UndefinedBehaviorSanitizer reported undefined behaviour in ${name}"
+            RD CMD check --no-manual --ignore-vignettes "${name}"_*.tar.gz || check_status=$?
+            if [ -d "${name}.Rcheck" ] && grep -RIn -E "runtime error:|ERROR: AddressSanitizer|ERROR: UndefinedBehaviorSanitizer" "${name}.Rcheck"; then
+              echo "::error::Sanitizer reported a fault in ${name}"
               ubsan=1
             elif [ -d "${name}.Rcheck" ]; then
-              echo "CLEAN: no UBSan runtime error in ${name}"
+              echo "CLEAN: no sanitizer fault in ${name}"
             fi
             echo "::endgroup::"
             [ "${check_status}" -eq 0 ] && [ "${ubsan}" -eq 0 ]
