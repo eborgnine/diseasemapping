@@ -5,3 +5,5 @@
 *.tgz
 tmp/
 cache/
+*.o
+*.so
