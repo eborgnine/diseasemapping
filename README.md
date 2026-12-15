@@ -8,7 +8,7 @@ Source for the R packages in the diseasemapping project. History through SVN rev
 - `pkg/geostatsp` — geostatsp
 - `pkg/mapmiscTerra` — mapmisc
 
-Other package trees under `pkg/` (`Pmisc`, `PmiscSpatial`, `gcensus`, `gmrf`, `gpuRandom`, `pandemic`, `clRNG`) stay in this repository.
+Other package trees under `pkg/` (`Pmisc`, `PmiscSpatial`, `gmrf`, `gpuRandom`, `clRNG`) stay in this repository.
 
 ## Install
 
