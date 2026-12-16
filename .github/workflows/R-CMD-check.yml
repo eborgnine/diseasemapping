@@ -46,6 +46,8 @@ jobs:
           working-directory: ${{ matrix.dir }}
           extra-packages: any::rcmdcheck
           needs: check
+          # "all" also installs Enhances. RandomFields and INLA are not on CRAN.
+          dependencies: 'NA'
 
       - name: Install mapmisc from this repo
         if: matrix.package == 'geostatsp'
