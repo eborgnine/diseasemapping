@@ -41,7 +41,7 @@ jobs:
         run: |
           dnf -y install \
             clang flang flang-runtime libomp libomp-devel \
-            make which curl tar bzip2 xz gzip \
+            make which curl tar bzip2 xz gzip perl \
             readline-devel zlib-devel bzip2-devel xz-devel \
             pcre2-devel libcurl-devel openssl-devel libxml2-devel \
             libicu-devel libtirpc-devel \
@@ -55,7 +55,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: /opt/R/devel-clang
-          key: fedora44-r-devel-clang-noblas-v1
+          key: fedora44-r-devel-clang-noblas-v2
 
       - name: Build R-devel with clang, flang, and internal BLAS/LAPACK
         if: steps.cache-r.outputs.cache-hit != 'true'
@@ -69,6 +69,8 @@ jobs:
           tar -xzf /tmp/R-devel.tar.gz -C "${work}" --strip-components=1
           cd "${work}"
           # Match the CRAN fedora-clang shape: clang/flang and R's own BLAS/LAPACK.
+          # Build the R target only: the default `make` also builds docs and needs
+          # TeX; we only need a working R binary and libraries for this job.
           CC=clang \
           CXX=clang++ \
           FC=flang \
@@ -83,7 +85,7 @@ jobs:
             --without-recommended-packages \
             --with-x=no \
             --disable-java
-          make -j"$(nproc)"
+          make -j"$(nproc)" R
           make install
 
       - name: Save R-devel clang build cache
@@ -91,7 +93,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: /opt/R/devel-clang
-          key: fedora44-r-devel-clang-noblas-v1
+          key: fedora44-r-devel-clang-noblas-v2
 
       - name: Put R-devel on PATH
         run: |
