@@ -14,6 +14,11 @@ on:
       - "pkg/geostatsp/**"
       - ".github/workflows/fedora-clang-omp.yml"
   workflow_dispatch:
+    inputs:
+      serial_blas:
+        description: Compare both builds using the serial FlexiBLAS Netlib backend
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -31,7 +36,7 @@ jobs:
       - name: Install R, clang, libomp, and geospatial libraries
         run: |
           dnf -y install \
-            R R-devel \
+            R R-devel flexiblas-netlib \
             clang libomp libomp-devel \
             gcc-gfortran \
             make which \
@@ -78,11 +83,25 @@ jobs:
           # Both variables are set before starting R on CRAN's Fedora clang builder.
           _R_CHECK_LIMIT_CORES_: "true"
           OMP_THREAD_LIMIT: "2"
+          SERIAL_BLAS: ${{ inputs.serial_blas && 'true' || 'false' }}
         run: |
           work="$RUNNER_TEMP/rfsimulate"
           echo "Visible CPUs: $(nproc)"
           clang --version
-          Rscript --vanilla -e 'library(Matrix); library(terra); sessionInfo()'
+          if [[ "$SERIAL_BLAS" == true ]]; then
+            export FLEXIBLAS=NETLIB
+          fi
+          Rscript --vanilla -e '
+            library(Matrix)
+            library(terra)
+            info <- sessionInfo()
+            print(info)
+            backends <- c(info$BLAS, info$LAPACK)
+            if (Sys.getenv("SERIAL_BLAS") == "true" &&
+                (length(backends) != 2L || !all(grepl("NETLIB", backends, ignore.case = TRUE)))) {
+              stop("FlexiBLAS did not select Netlib for BLAS and LAPACK")
+            }
+          '
           cd "$work"
 
           run_check() {
