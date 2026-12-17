@@ -1,0 +1,96 @@
+# Reproduce the CRAN fedora-clang OpenMP hang in the RFsimulate example.
+# Fedora's packaged R stays GCC. Matrix, terra, and geostatsp are built with
+# clang and libomp so the OpenMP runtime matches the CRAN failure mode.
+
+name: Fedora clang OpenMP
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "pkg/geostatsp/**"
+      - ".github/workflows/fedora-clang-omp.yml"
+  pull_request:
+    paths:
+      - "pkg/geostatsp/**"
+      - ".github/workflows/fedora-clang-omp.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rfsimulate-omp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    container:
+      image: fedora:44
+    env:
+      _R_CHECK_LIMIT_CORES_: "true"
+      OMP_NUM_THREADS: "2"
+      OPENBLAS_NUM_THREADS: "2"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install R, clang, libomp, and geospatial libraries
+        run: |
+          dnf -y install \
+            R R-devel \
+            clang libomp libomp-devel \
+            gcc-gfortran \
+            make which \
+            gdal-devel geos-devel proj-devel sqlite-devel \
+            udunits2-devel \
+            libcurl-devel openssl-devel libxml2-devel \
+            zlib-devel bzip2-devel xz-devel pcre2-devel \
+            cairo-devel freetype-devel libpng-devel \
+            fontconfig-devel harfbuzz-devel fribidi-devel
+
+      - name: Configure clang OpenMP Makevars
+        run: |
+          mkdir -p ~/.R
+          cat > ~/.R/Makevars << 'EOF'
+          CC = clang
+          CXX = clang++
+          CFLAGS = -O2 -Wall
+          CXXFLAGS = -O2 -Wall
+          SHLIB_OPENMP_CFLAGS = -fopenmp
+          SHLIB_OPENMP_CXXFLAGS = -fopenmp
+          EOF
+
+      - name: Install Matrix and terra from source
+        run: |
+          R -q -e 'install.packages(c("Rcpp", "Matrix", "terra", "abind", "numDeriv"), type = "source", Ncpus = 2)'
+
+      - name: Install geostatsp
+        run: R CMD INSTALL pkg/geostatsp
+
+      - name: Run RFsimulate example under the CRAN core limit
+        run: |
+          set -uo pipefail
+          out=$(mktemp)
+          if ! timeout 5m R --vanilla -q >"${out}" 2>&1 <<'EOF'
+          library(Matrix)
+          library(terra)
+          library(geostatsp)
+          options(useRandomFields = FALSE)
+          model1 <- c(var = 5, range = 1, shape = 0.5)
+          myraster <- rast(
+            nrows = 20, ncols = 30, extent = ext(0, 6, 0, 4),
+            crs = "+proj=utm +zone=17 +datum=NAD27 +units=m +no_defs"
+          )
+          set.seed(0)
+          simu <- RFsimulate(model1, x = myraster, n = 3)
+          stopifnot(nlyr(simu) == 3L)
+          cat("RFsimulate OK\n")
+          EOF
+          then
+            echo "::error::RFsimulate timed out or failed under _R_CHECK_LIMIT_CORES_"
+            cat "${out}"
+            exit 1
+          fi
+          cat "${out}"
+          if grep -q "Cannot form a team with" "${out}"; then
+            echo "::error::OpenMP team-size warning still present"
+            exit 1
+          fi
