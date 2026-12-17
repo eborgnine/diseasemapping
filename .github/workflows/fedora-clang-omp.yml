@@ -60,7 +60,8 @@ jobs:
 
       - name: Install Matrix and terra from source
         run: |
-          R -q -e 'install.packages(c("Rcpp", "Matrix", "terra", "abind", "numDeriv"), type = "source", Ncpus = 2)'
+          R -q -e 'options(repos = c(CRAN = "https://cloud.r-project.org"))
+          install.packages(c("Rcpp", "Matrix", "terra", "abind", "numDeriv"), type = "source", Ncpus = 2)'
 
       - name: Install geostatsp
         run: R CMD INSTALL pkg/geostatsp
