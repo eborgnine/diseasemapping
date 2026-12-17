@@ -1,5 +1,7 @@
-# Compare the CRAN release and current geostatsp under CRAN's thread limit.
-# This uses Fedora's packaged R and BLAS, not CRAN's clang/flang R-devel build.
+# Match CRAN's r-devel-linux-x86_64-fedora-clang setup as closely as GHA allows:
+# R-devel built with clang/flang, internal libRblas/libRlapack, and
+# OMP_THREAD_LIMIT=2 before R starts. Compare CRAN geostatsp 2.2.1 with the
+# current source. FlexiBLAS/OpenBLAS are not used.
 
 name: Fedora clang OpenMP
 
@@ -14,136 +16,223 @@ on:
       - "pkg/geostatsp/**"
       - ".github/workflows/fedora-clang-omp.yml"
   workflow_dispatch:
-    inputs:
-      serial_blas:
-        description: Compare both builds using the serial FlexiBLAS Netlib backend
-        type: boolean
-        default: false
 
 permissions:
   contents: read
 
 jobs:
   compare:
-    name: RFsimulate on Fedora (2.2.1 vs current)
+    name: RFsimulate on Fedora clang R-devel
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 180
     container:
       image: fedora:44
+    env:
+      R_PREFIX: /opt/R/devel-clang
+      # CRAN sets OMP_THREAD_LIMIT before starting R. OMP_NUM_THREADS=48 stands
+      # in for CRAN's 48-core machine; GHA runners only expose a few CPUs.
+      _R_CHECK_LIMIT_CORES_: "true"
+      OMP_THREAD_LIMIT: "2"
+      OMP_NUM_THREADS: "48"
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install R, clang, libomp, and geospatial libraries
+      - name: Install build tools, clang, flang, and geospatial libraries
         run: |
           dnf -y install \
-            R R-devel flexiblas-netlib \
-            clang libomp libomp-devel \
-            gcc-gfortran \
-            make which \
-            gdal-devel geos-devel proj-devel sqlite-devel \
-            udunits2-devel \
-            libcurl-devel openssl-devel libxml2-devel \
-            zlib-devel bzip2-devel xz-devel pcre2-devel \
+            clang flang flang-runtime libomp libomp-devel \
+            make which curl tar bzip2 xz gzip \
+            readline-devel zlib-devel bzip2-devel xz-devel \
+            pcre2-devel libcurl-devel openssl-devel libxml2-devel \
+            libicu-devel libtirpc-devel \
             cairo-devel freetype-devel libpng-devel \
-            fontconfig-devel harfbuzz-devel fribidi-devel
+            fontconfig-devel harfbuzz-devel fribidi-devel \
+            gdal-devel geos-devel proj-devel sqlite-devel \
+            udunits2-devel
 
-      - name: Configure clang OpenMP Makevars
+      - name: Restore cached R-devel clang build
+        id: cache-r
+        uses: actions/cache/restore@v4
+        with:
+          path: /opt/R/devel-clang
+          key: fedora44-r-devel-clang-noblas-v1
+
+      - name: Build R-devel with clang, flang, and internal BLAS/LAPACK
+        if: steps.cache-r.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          work=/tmp/r-devel-src
+          mkdir -p "${work}"
+          curl -fsSL --retry 3 \
+            https://cran.r-project.org/src/base-prerelease/R-devel.tar.gz \
+            -o /tmp/R-devel.tar.gz
+          tar -xzf /tmp/R-devel.tar.gz -C "${work}" --strip-components=1
+          cd "${work}"
+          # Match the CRAN fedora-clang shape: clang/flang and R's own BLAS/LAPACK.
+          CC=clang \
+          CXX=clang++ \
+          FC=flang \
+          CFLAGS="-O3 -Wall -pedantic" \
+          CXXFLAGS="-O3 -Wall -pedantic -frtti" \
+          FFLAGS="-O2 -pedantic" \
+          ./configure \
+            --prefix="${R_PREFIX}" \
+            --enable-R-shlib \
+            --without-blas \
+            --without-lapack \
+            --without-recommended-packages \
+            --with-x=no \
+            --disable-java
+          make -j"$(nproc)"
+          make install
+
+      - name: Save R-devel clang build cache
+        if: steps.cache-r.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: /opt/R/devel-clang
+          key: fedora44-r-devel-clang-noblas-v1
+
+      - name: Put R-devel on PATH
+        run: |
+          if [ ! -x "${R_PREFIX}/bin/R" ]; then
+            echo "R binary missing under ${R_PREFIX}/bin" >&2
+            ls -la "${R_PREFIX}" >&2 || true
+            exit 1
+          fi
+          echo "${R_PREFIX}/bin" >> "${GITHUB_PATH}"
+
+      - name: Verify R uses internal BLAS and LAPACK
+        run: |
+          set -euo pipefail
+          R --version
+          clang --version
+          flang --version || true
+          blas="$(R CMD config BLAS_LIBS)"
+          lapack="$(R CMD config LAPACK_LIBS)"
+          echo "BLAS_LIBS=${blas}"
+          echo "LAPACK_LIBS=${lapack}"
+          echo "${blas}" | grep -q Rblas
+          echo "${lapack}" | grep -q Rlapack
+          if echo "${blas} ${lapack}" | grep -Eiq 'flexiblas|openblas'; then
+            echo "::error::R is linked against FlexiBLAS or OpenBLAS"
+            exit 1
+          fi
+
+      - name: Configure package Makevars for clang OpenMP
         run: |
           mkdir -p ~/.R
           cat > ~/.R/Makevars << 'EOF'
           CC = clang
           CXX = clang++
+          FC = flang
           CFLAGS = -O2 -Wall
           CXXFLAGS = -O2 -Wall
           SHLIB_OPENMP_CFLAGS = -fopenmp
           SHLIB_OPENMP_CXXFLAGS = -fopenmp
           EOF
+          echo "R_MAKEVARS_USER=${HOME}/.R/Makevars" >> "${GITHUB_ENV}"
 
       - name: Install Matrix and terra from source
         run: |
           R -q -e 'options(repos = c(CRAN = "https://cloud.r-project.org"))
-          install.packages(c("Rcpp", "Matrix", "terra", "abind", "numDeriv"), type = "source", Ncpus = 2)'
+          install.packages(c("Rcpp", "Matrix", "terra", "abind", "numDeriv"),
+                           type = "source", Ncpus = 2)'
 
       - name: Install CRAN 2.2.1 and current geostatsp into separate libraries
         shell: bash
         run: |
-          work="$RUNNER_TEMP/rfsimulate"
+          set -euo pipefail
+          work="${RUNNER_TEMP}/rfsimulate"
           cran=https://cran.r-project.org/src/contrib
           archive=geostatsp_2.2.1.tar.gz
-          mkdir -p "$work"/{cran,current}
-          curl -fsSL --retry 3 "$cran/$archive" -o "$work/$archive" ||
-            curl -fsSL --retry 3 "$cran/Archive/geostatsp/$archive" -o "$work/$archive"
-          tar -xzf "$work/$archive" -C "$work"
-          R CMD INSTALL --library="$work/cran" "$work/$archive"
-          R CMD INSTALL --library="$work/current" pkg/geostatsp
+          mkdir -p "${work}"/{cran,current}
+          curl -fsSL --retry 3 "${cran}/${archive}" -o "${work}/${archive}" ||
+            curl -fsSL --retry 3 "${cran}/Archive/geostatsp/${archive}" -o "${work}/${archive}"
+          tar -xzf "${work}/${archive}" -C "${work}"
+          R CMD INSTALL --library="${work}/cran" "${work}/${archive}"
+          R CMD INSTALL --library="${work}/current" pkg/geostatsp
+
+      - name: Verify geostatsp links libRblas/libRlapack, not FlexiBLAS
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="${RUNNER_TEMP}/rfsimulate"
+          for build in cran current; do
+            so="$(R_LIBS="${work}/${build}" Rscript --vanilla -e 'cat(system.file("libs", "geostatsp.so", package = "geostatsp"))')"
+            echo "::group::ldd ${build} ${so}"
+            ldd "${so}"
+            echo "::endgroup::"
+            if ldd "${so}" | grep -Eiq 'flexiblas|openblas'; then
+              echo "::error::${build} geostatsp.so links FlexiBLAS or OpenBLAS"
+              exit 1
+            fi
+            if ! ldd "${so}" | grep -Eq 'libRblas|Rblas'; then
+              echo "::error::${build} geostatsp.so does not link Rblas"
+              exit 1
+            fi
+            if ! ldd "${so}" | grep -Eq 'libRlapack|Rlapack'; then
+              echo "::error::${build} geostatsp.so does not link Rlapack"
+              exit 1
+            fi
+          done
 
       - name: Compare the RFsimulate example and test
         shell: bash
-        env:
-          # Both variables are set before starting R on CRAN's Fedora clang builder.
-          _R_CHECK_LIMIT_CORES_: "true"
-          OMP_THREAD_LIMIT: "2"
-          SERIAL_BLAS: ${{ inputs.serial_blas && 'true' || 'false' }}
         run: |
-          work="$RUNNER_TEMP/rfsimulate"
+          set -euo pipefail
+          work="${RUNNER_TEMP}/rfsimulate"
           echo "Visible CPUs: $(nproc)"
-          clang --version
-          if [[ "$SERIAL_BLAS" == true ]]; then
-            export FLEXIBLAS=NETLIB
-          fi
-          Rscript --vanilla -e '
-            library(Matrix)
-            library(terra)
-            info <- sessionInfo()
-            print(info)
-            backends <- c(info$BLAS, info$LAPACK)
-            if (Sys.getenv("SERIAL_BLAS") == "true" &&
-                (length(backends) != 2L || !all(grepl("NETLIB", backends, ignore.case = TRUE)))) {
-              stop("FlexiBLAS did not select Netlib for BLAS and LAPACK")
-            }
-          '
-          cd "$work"
+          echo "OMP_THREAD_LIMIT=${OMP_THREAD_LIMIT}"
+          echo "OMP_NUM_THREADS=${OMP_NUM_THREADS}"
+          Rscript --vanilla -e 'library(Matrix); library(terra); print(sessionInfo())'
+          cd "${work}"
 
           run_check() {
             local build=$1 check=$2 status=0 log="$1-$2.log" warning="" result
             shift 2
-            echo "::group::$build: $check"
-            R_LIBS="$work/$build${R_LIBS:+:$R_LIBS}" \
-              timeout --kill-after=10s 3m Rscript --vanilla "$@" >"$log" 2>&1 || status=$?
-            cat "$log"
+            echo "::group::${build}: ${check}"
+            R_LIBS="${work}/${build}${R_LIBS:+:$R_LIBS}" \
+              timeout --kill-after=10s 3m Rscript --vanilla "$@" >"${log}" 2>&1 || status=$?
+            cat "${log}"
             echo "::endgroup::"
-            if grep -q 'OMP: Warning #96: Cannot form a team with' "$log"; then
+            if grep -q 'OMP: Warning #96: Cannot form a team with' "${log}"; then
               warning=" (OpenMP warning #96)"
             fi
-            case "$status" in
-              0) result="completed$warning" ;;
-              124) result="timed out$warning" ;;
-              *) result="failed (exit $status)$warning" ;;
+            case "${status}" in
+              0) result="completed${warning}" ;;
+              124) result="timed out${warning}" ;;
+              *) result="failed (exit ${status})${warning}" ;;
             esac
-            echo "- **$build $check:** $result" >> "$GITHUB_STEP_SUMMARY"
-            if [[ "$build" == cran && "$status" == 124 ]]; then
-              echo "::notice::CRAN 2.2.1 $check timed out on this runner"
-            elif [[ "$status" != 0 || ( "$build" == current && -n "$warning" ) ]]; then
-              echo "::error::$build $check $result"
+            echo "- **${build} ${check}:** ${result}" >> "${GITHUB_STEP_SUMMARY}"
+            # CRAN 2.2.1 hang/warning is the baseline we want to reproduce.
+            if [[ "${build}" == cran && ( "${status}" -eq 124 || -n "${warning}" ) ]]; then
+              echo "::notice::CRAN 2.2.1 ${check} ${result}"
+            elif [[ "${build}" == current && ( "${status}" -ne 0 || -n "${warning}" ) ]]; then
+              echo "::error::current ${check} ${result}"
+              failed=1
+            elif [[ "${status}" -ne 0 ]]; then
+              echo "::error::${build} ${check} ${result}"
               failed=1
             fi
           }
 
           failed=0
           for build in cran current; do
-            run_check "$build" example -e 'library(geostatsp); print(packageVersion("geostatsp")); example("RFsimulate", package = "geostatsp", ask = FALSE)'
-            test_file="$GITHUB_WORKSPACE/pkg/geostatsp/tests/RFsimulate.R"
-            if [[ "$build" == cran ]]; then
-              test_file="$work/geostatsp/tests/RFsimulate.R"
+            run_check "${build}" example -e \
+              'library(geostatsp); print(packageVersion("geostatsp")); example("RFsimulate", package = "geostatsp", ask = FALSE)'
+            test_file="${GITHUB_WORKSPACE}/pkg/geostatsp/tests/RFsimulate.R"
+            if [[ "${build}" == cran ]]; then
+              test_file="${work}/geostatsp/tests/RFsimulate.R"
             fi
-            run_check "$build" test -e 'source(commandArgs(TRUE)[1], echo = TRUE)' "$test_file"
+            run_check "${build}" test -e 'source(commandArgs(TRUE)[1], echo = TRUE)' "${test_file}"
           done
-          exit "$failed"
+          exit "${failed}"
 
       - name: Upload RFsimulate logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rfsimulate-fedora
+          name: rfsimulate-fedora-clang-rdevel
           path: ${{ runner.temp }}/rfsimulate/*.log
           if-no-files-found: ignore
