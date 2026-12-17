@@ -1,4 +1,12 @@
-#include "geostatsp.h"
+#include <R.h>
+#include <Rinternals.h>
+
+/* R remaps match to Rf_match in Rinternals.h. That breaks LLVM omp.h clauses
+ * such as: #pragma omp begin declare variant match(device={kind(host)}) */
+#ifdef match
+#undef match
+#endif
+
 #ifdef _OPENMP
 #include <omp.h>
 #endif
