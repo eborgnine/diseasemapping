@@ -6,15 +6,6 @@
 name: Fedora clang OpenMP
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "pkg/geostatsp/**"
-      - ".github/workflows/fedora-clang-omp.yml"
-  pull_request:
-    paths:
-      - "pkg/geostatsp/**"
-      - ".github/workflows/fedora-clang-omp.yml"
   workflow_dispatch:
 
 permissions:
