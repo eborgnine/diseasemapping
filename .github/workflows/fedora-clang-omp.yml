@@ -1,6 +1,10 @@
 # Reproduce the CRAN fedora-clang OpenMP hang in the RFsimulate example.
 # Fedora's packaged R stays GCC. Matrix, terra, and geostatsp are built with
 # clang and libomp so the OpenMP runtime matches the CRAN failure mode.
+#
+# Do not set OMP_NUM_THREADS in the job env before R starts: Matrix/terra must
+# be free to size the OpenMP pool to the machine, as on CRAN. The package
+# .onLoad then caps threads under _R_CHECK_LIMIT_CORES_.
 
 name: Fedora clang OpenMP
 
@@ -20,15 +24,17 @@ permissions:
   contents: read
 
 jobs:
-  rfsimulate-omp:
+  # Setup is duplicated across jobs: GHA cannot share a container workspace
+  # without a reusable workflow file.
+
+  fixed:
+    name: fixed geostatsp must pass
     runs-on: ubuntu-latest
     timeout-minutes: 90
     container:
       image: fedora:44
     env:
       _R_CHECK_LIMIT_CORES_: "true"
-      OMP_NUM_THREADS: "2"
-      OPENBLAS_NUM_THREADS: "2"
     steps:
       - uses: actions/checkout@v4
 
@@ -95,3 +101,95 @@ jobs:
             echo "::error::OpenMP team-size warning still present"
             exit 1
           fi
+
+  old-bug:
+    name: pre-fix geostatsp should hang or warn
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    container:
+      image: fedora:44
+    env:
+      _R_CHECK_LIMIT_CORES_: "true"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install R, clang, libomp, and geospatial libraries
+        run: |
+          dnf -y install \
+            R R-devel \
+            clang libomp libomp-devel \
+            gcc-gfortran \
+            make which \
+            gdal-devel geos-devel proj-devel sqlite-devel \
+            udunits2-devel \
+            libcurl-devel openssl-devel libxml2-devel \
+            zlib-devel bzip2-devel xz-devel pcre2-devel \
+            cairo-devel freetype-devel libpng-devel \
+            fontconfig-devel harfbuzz-devel fribidi-devel \
+            git
+
+      - name: Configure clang OpenMP Makevars
+        run: |
+          mkdir -p ~/.R
+          cat > ~/.R/Makevars << 'EOF'
+          CC = clang
+          CXX = clang++
+          CFLAGS = -O2 -Wall
+          CXXFLAGS = -O2 -Wall
+          SHLIB_OPENMP_CFLAGS = -fopenmp
+          SHLIB_OPENMP_CXXFLAGS = -fopenmp
+          EOF
+
+      - name: Install Matrix and terra from source
+        run: |
+          R -q -e 'options(repos = c(CRAN = "https://cloud.r-project.org"))
+          install.packages(c("Rcpp", "Matrix", "terra", "abind", "numDeriv"), type = "source", Ncpus = 2)'
+
+      - name: Install geostatsp from before the OpenMP fix
+        run: |
+          # Last commit on main before omp_set_num_threads / dropping OMP_THREAD_LIMIT.
+          old=12f4b4371cb1ab26a26d87d4ca1391d9bb5d5319
+          mkdir -p /tmp/old-geostatsp
+          git archive "${old}" pkg/geostatsp | tar -C /tmp/old-geostatsp -x
+          R CMD INSTALL /tmp/old-geostatsp/pkg/geostatsp
+
+      - name: Expect RFsimulate to hang or emit the OpenMP team warning
+        run: |
+          set -uo pipefail
+          out=$(mktemp)
+          status=0
+          timeout 3m R --vanilla -q >"${out}" 2>&1 <<'EOF' || status=$?
+          # Leave OMP_NUM_THREADS unset so Matrix can size the pool to nproc
+          # (4 on GHA, 48 on CRAN). Old .onLoad then sets OMP_THREAD_LIMIT=2.
+          library(Matrix)
+          library(terra)
+          library(geostatsp)
+          options(useRandomFields = FALSE)
+          model1 <- c(var = 5, range = 1, shape = 0.5)
+          myraster <- rast(
+            nrows = 20, ncols = 30, extent = ext(0, 6, 0, 4),
+            crs = "+proj=utm +zone=17 +datum=NAD27 +units=m +no_defs"
+          )
+          set.seed(0)
+          simu <- RFsimulate(model1, x = myraster, n = 3)
+          stopifnot(nlyr(simu) == 3L)
+          cat("RFsimulate OK\n")
+          EOF
+          cat "${out}"
+          if grep -q "Cannot form a team with" "${out}"; then
+            echo "Detected OpenMP team-size warning (CRAN failure mode)."
+            exit 0
+          fi
+          # timeout(1) exits 124 when the time limit is hit.
+          if [ "${status}" -eq 124 ]; then
+            echo "RFsimulate hung until timeout (CRAN failure mode)."
+            exit 0
+          fi
+          if [ "${status}" -ne 0 ]; then
+            echo "RFsimulate failed with exit ${status} under the old OpenMP caps."
+            exit 0
+          fi
+          echo "::error::Pre-fix geostatsp finished cleanly; this CI would not have caught the CRAN hang."
+          exit 1
