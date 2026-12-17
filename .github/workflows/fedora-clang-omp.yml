@@ -112,8 +112,14 @@ jobs:
       _R_CHECK_LIMIT_CORES_: "true"
     steps:
       - uses: actions/checkout@v4
+
+      # Last commit on main before omp_set_num_threads / dropping OMP_THREAD_LIMIT.
+      # Checkout into a separate path: container jobs may not leave a usable .git
+      # for git archive in later steps.
+      - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          ref: 12f4b4371cb1ab26a26d87d4ca1391d9bb5d5319
+          path: old-src
 
       - name: Install R, clang, libomp, and geospatial libraries
         run: |
@@ -127,8 +133,7 @@ jobs:
             libcurl-devel openssl-devel libxml2-devel \
             zlib-devel bzip2-devel xz-devel pcre2-devel \
             cairo-devel freetype-devel libpng-devel \
-            fontconfig-devel harfbuzz-devel fribidi-devel \
-            git
+            fontconfig-devel harfbuzz-devel fribidi-devel
 
       - name: Configure clang OpenMP Makevars
         run: |
@@ -148,12 +153,7 @@ jobs:
           install.packages(c("Rcpp", "Matrix", "terra", "abind", "numDeriv"), type = "source", Ncpus = 2)'
 
       - name: Install geostatsp from before the OpenMP fix
-        run: |
-          # Last commit on main before omp_set_num_threads / dropping OMP_THREAD_LIMIT.
-          old=12f4b4371cb1ab26a26d87d4ca1391d9bb5d5319
-          mkdir -p /tmp/old-geostatsp
-          git archive "${old}" pkg/geostatsp | tar -C /tmp/old-geostatsp -x
-          R CMD INSTALL /tmp/old-geostatsp/pkg/geostatsp
+        run: R CMD INSTALL old-src/pkg/geostatsp
 
       - name: Expect RFsimulate to hang or emit the OpenMP team warning
         run: |
