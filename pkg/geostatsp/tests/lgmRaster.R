@@ -4,9 +4,6 @@ library('geostatsp')
 
 #' # simulated data
 
-# exclude this line to use the RandomFields package
-options(useRandomFields = FALSE)
-
 Ncell =  20
 
 myRaster = squareRaster(ext(0,6000,0,6000), Ncell)

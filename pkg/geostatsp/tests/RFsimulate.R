@@ -12,9 +12,6 @@ Sys.setenv(
 
 options(mc.cores = if (.Platform$OS.type == "windows") 1L else 2L)
 
-# don't test using the randomFields package, it's currently unavailable
-options(useRandomFields = FALSE)
-
 model <- c(var=5, range=20,shape=0.5)
 
 # any old crs
@@ -95,9 +92,6 @@ xPoints = suppressWarnings(
   
 # simulate from the random effect conditional on
 #   the observed data
-  
-  # there's a bug in RandomFields and this won't run
-  options(useRandomFields=FALSE)
   swissSim = RFsimulate(
     model=swissRes$param,
     data=swissRes$data[,'resid'],

@@ -98,9 +98,6 @@ An object of the same class as \code{x}.
 \examples{
 library('geostatsp')
 
-# exclude this line to use the RandomFields package
-options(useRandomFields = FALSE)
-
 model1 <- c(var=5, range=1,shape=0.5)
 
 

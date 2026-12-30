@@ -23,15 +23,23 @@ permissions:
 jobs:
   R-CMD-check:
     runs-on: ubuntu-latest
-    name: ${{ matrix.package }}
+    name: ${{ matrix.name }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - package: geostatsp
+          - name: geostatsp
+            package: geostatsp
             dir: pkg/geostatsp
-          - package: mapmisc
+            randomfields: false
+          - name: geostatsp (RandomFields)
+            package: geostatsp
+            dir: pkg/geostatsp
+            randomfields: true
+          - name: mapmisc
+            package: mapmisc
             dir: pkg/mapmiscTerra
+            randomfields: false
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
     steps:
@@ -47,8 +55,9 @@ jobs:
           extra-packages: any::rcmdcheck
           needs: check
           # Hard dependencies and Suggests only. "all" also installs Enhances,
-          # and RandomFields and INLA are not on CRAN. A bare NA is combined
-          # with Config/Needs/check and becomes the string "NA", which pak rejects.
+          # and INLA is not on CRAN. RandomFields is installed separately for
+          # the second geostatsp check. A bare NA is combined with
+          # Config/Needs/check and becomes the string "NA", which pak rejects.
           dependencies: 'c("Depends", "Imports", "LinkingTo", "Suggests")'
 
       - name: Install mapmisc from this repo
@@ -56,6 +65,17 @@ jobs:
         run: |
           R -q -e 'install.packages("geosphere")'
           R CMD INSTALL pkg/mapmiscTerra
+
+      - name: Confirm RandomFields is not installed
+        if: matrix.package == 'geostatsp' && !matrix.randomfields
+        run: |
+          R -q -e 'if (requireNamespace("RandomFields", quietly = TRUE)) stop("RandomFields should not be installed for this check")'
+
+      - name: Install RandomFields
+        if: matrix.randomfields
+        run: |
+          R -q -e 'install.packages("RandomFields", repos = c("https://eborgnine.r-universe.dev", "https://cloud.r-project.org"))'
+          R -q -e 'stopifnot(requireNamespace("RandomFields", quietly = TRUE), requireNamespace("RandomFieldsUtils", quietly = TRUE))'
 
       - uses: r-lib/actions/check-r-package@v2
         with:
