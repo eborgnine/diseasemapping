@@ -59,6 +59,23 @@ writeRasterMapTiles = function(x, filename, overwrite = TRUE,  ...) {
 }
 
 
+# Coordinates of points that projected successfully. terra::crds() may
+# keep a missing row for each point that cannot be projected.
+.finiteCrds = function(x) {
+  if(inherits(x, "SpatVector")) {
+    xy = terra::crds(x)
+  } else {
+    xy = as.matrix(x)
+  }
+  if(!length(xy) || !nrow(xy)) {
+    return(xy)
+  }
+  xy = xy[, 1:2, drop=FALSE]
+  keep = stats::complete.cases(xy) & is.finite(xy[, 1]) & is.finite(xy[, 2])
+  xy[keep, , drop=FALSE]
+}
+
+
 .getExtent = function(x, crs=NA, extend=0, crsOut = crsMerc) {
   
 	if(is.null(x))

@@ -60,9 +60,9 @@ osmTiles = function(name, xyz, suffix) {
 
 
 
-# One cell index per feature. crds() drops points that did not project
-# (NA coordinates), so cellFromXY() is shorter than the SpatVector and
-# [$<-] warns and recycles. geom() keeps those points.
+# One cell index per feature. Points that did not project have missing
+# coordinates, so cell indexes are taken from geom() and failed points
+# stay NA.
 .openmapCellIndex = function(x, points) {
   pointGeom = terra::geom(points)
   cells = rep(NA_real_, nrow(points))
@@ -159,6 +159,7 @@ openmap = function(
     res = (terra::xmax(outExtent) - terra::xmin(outExtent))/NtestCols, crs = crsOut)
   testPoints = suppressWarnings(terra::as.points(testRast))
   testPointsMerc = suppressWarnings(terra::project(testPoints, crsMerc))
+  testPointsMercCrds = .finiteCrds(testPointsMerc)
 
   if(missing(zoom)) {
     # get zoom
@@ -168,8 +169,12 @@ openmap = function(
     while(Ntiles <= maxTiles & zoom <= 18) {
       zoom = zoom + 1
       Ntilesm1 = Ntiles
-      Ntiles = length(unique(terra::cellFromXY(
-        .getRasterMerc(zoom), terra::crds(testPointsMerc))))
+      if(nrow(testPointsMercCrds)) {
+        Ntiles = length(unique(terra::cellFromXY(
+          .getRasterMerc(zoom), testPointsMercCrds)))
+      } else {
+        Ntiles = 0
+      }
     }
     zoom = zoom - 1
     if(verbose) cat("zoom is ", zoom, ", ", Ntilesm1, "tiles\n")
@@ -187,7 +192,7 @@ if(identical(crsOut, crsMerc)) {
   outraster = terra::disagg(outraster, 256)
 
 } else {
-  theTable = as.data.frame(table(terra::cellFromXY(mercHere, terra::crds(testPointsMerc))))
+  theTable = as.data.frame(table(terra::cellFromXY(mercHere, testPointsMercCrds)))
   theTable$cell = as.numeric(as.character(theTable[,1]))
 
   mercHere = terra::crop(mercHere, 

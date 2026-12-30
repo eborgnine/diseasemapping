@@ -6,7 +6,7 @@ crsRegionEllipse = function(x, offset) {
   if(missing(offset)) {
     offset = apply(matrix(ext(isoT), ncol=2), 2, mean)  
   }
-  isoT = crds(isoT) 
+  isoT = .finiteCrds(isoT)
   isoT = isoT - matrix(offset, nrow(isoT), 2, byrow=TRUE)
 
 

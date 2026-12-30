@@ -8,11 +8,12 @@ objFun = function(param, start, target){
 		param['lat'], 
 		" +ellps=sphere +no_defs", sep=""))
 	
+	xy = .finiteCrds(project(start, crsRot))
+	if(nrow(xy) != length(start)) {
+		return(1e6)
+	}
 	sum(
-		(as.vector(terra::crds(project(
-			start, 
-			crsRot				
-		)))*360/(2*pi)
+		(as.vector(xy)*360/(2*pi)
 		- target
 	)^2, na.rm=TRUE
 	)
@@ -38,13 +39,17 @@ objFunAngle = function(param, start, target) {
 		start, 
 		crsRot				
 	)
+	xy = .finiteCrds(startT)
+	if(nrow(xy) < 2) {
+		return(1e6)
+	}
 	
 	resDist = sum(
-		(as.vector(terra::crds(startT)[1,] - target[c('x','y')])/100000
+		(as.vector(xy[1,] - target[c('x','y')])/100000
 	)^2
 	)
 	
-	resAngle = terra::crds(startT)[2,] - terra::crds(startT)[1,]
+	resAngle = xy[2,] - xy[1,]
 	resAngle = 90 - Arg(resAngle[1] + 1i * resAngle[2])*360/(2*pi) 
 	
 	resDist + resAngle^2
@@ -95,9 +100,15 @@ moll = function(x=0, angle=NULL, flip=FALSE) {
 
 		testFunCrs = function(param, testPoints) {
 			crsHere = crsFromNumeric(param)
-			xxx = try(terra::crds(project(testPoints, crsHere)), silent=TRUE)
-			if(all(class(xxx) == 'try-error')) xxx = matrix(NA, 2,2)
-				xxx = xxx/1e6
+			xxx = try(project(testPoints, crsHere), silent=TRUE)
+			if(inherits(xxx, 'try-error')) {
+				return(1e6)
+			}
+			xxx = .finiteCrds(xxx)
+			if(nrow(xxx) < 2) {
+				return(1e6)
+			}
+			xxx = xxx/1e6
 	# x coords the same, x point close to origin, dest point above x
 			sqrt(diff(xxx[,1])^2 + sum(xxx[1, ]^2) + abs(xxx[2,1]-xxx[1,1])^2)
 		}

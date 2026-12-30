@@ -164,18 +164,18 @@ xsp = terra::crop(xsp, mapOrig)
 
 scale =  apply(bbSmall, 2, diff)/ apply(bbOrig, 2, diff)
 
-N = length(xsp)
+xsp = .finiteCrds(xsp)
+N = nrow(xsp)
 
 
 if(N) {
 xsp = vect(
-	(terra::crds(xsp) - bbOrig[rep(1,N),]) * matrix(scale, N, 2, byrow=TRUE) + bbSmall[rep(1,N),], 
+	(xsp - bbOrig[rep(1,N),]) * matrix(scale, N, 2, byrow=TRUE) + bbSmall[rep(1,N),], 
 	crs = crs(mapOrig))
-}
+	xsp = .finiteCrds(xsp)
+} 
 
 toScale = list(shift1 = bbOrig[1,], scale=scale, shift2 = bbSmall[1,])		
-
-xsp = terra::crds(xsp)
 
 if(terra::has.RGB(map)) {
 	theCol = do.call(grDevices::rgb, 
@@ -215,10 +215,10 @@ for(D in 1:3)
 	theX = c(theX, anX*exp(-D*2*pi*1i/4))
 theX = theX*exp(-2*pi*1i/8)
 
-if( (diff(range(xsp[,1])))  < (width*dimFull[1]/2000) ) {	
+if(nrow(xsp) && (diff(range(xsp[,1])))  < (width*dimFull[1]/2000) ) {	
 	graphics::polygon((1.5*width*dimFull[1]/20) * theX +
 					mean(xsp[,1])+1i*mean(xsp[,2]), col=col, ...)
-} else {
+} else if(nrow(xsp)) {
 	graphics::polygon(xsp, col=col, border=substr(col, 1, 7), ...)
 }
 

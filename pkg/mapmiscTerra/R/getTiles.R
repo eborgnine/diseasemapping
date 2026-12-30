@@ -140,7 +140,7 @@ getTiles = function(
   xMerc = suppressWarnings(terra::project(samplePoints, crsMerc))
 
 
-  SrowColFull = terra::cellFromXY(rasterSphere, terra::crds(xMerc))
+  SrowColFull = terra::cellFromXY(rasterSphere, .finiteCrds(xMerc))
 #  SrowColFull = terra::extract(rasterSphere, xMerc, cells=TRUE)[,'cell']
   SrowColFull = cbind(cell = SrowColFull, 
     row = as.integer(terra::rowFromCell(rasterSphere, SrowColFull)), 

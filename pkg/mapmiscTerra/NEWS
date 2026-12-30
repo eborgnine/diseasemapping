@@ -1,5 +1,9 @@
-CHANGES IN mapmisc VERSION 2.1.5 (unreleased)
+CHANGES IN mapmisc VERSION 2.1.5
 
+    o crsRegionEllipse(), wrapPoly(), openmap(), getTiles(), scaleBar(),
+      moll(), and insetMap() ignore projected points with missing
+      coordinates. This keeps tpers() and the perspective vignette working
+      if terra::crds() retains those points.
     o openmap() no longer warns "[$<-] replacement is not a multiple of
       the number of rows" while filling cells near the poles. Points that
       do not project, such as the south pole in a Lambert conformal conic,

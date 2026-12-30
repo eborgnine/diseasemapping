@@ -2,10 +2,9 @@
 options(warn=1)
 library('mapmisc')
 
-# Offline: south pole does not project to a Lambert conformal conic, and
-# crds() then returns fewer rows than the point vector. Cell indexes must
-# still line up, with those points left NA, and must match the old
-# crds() result when every point does project.
+# Offline: south pole does not project to a Lambert conformal conic.
+# Cell indexes must still line up, with those points left NA, and must
+# match cellFromXY() of the successfully projected coordinates.
 pole_xy = as.matrix(expand.grid(
   seq(-170, 180, len=100),
   as.vector(outer(c(-1, 1), seq(83, 90, len=201)))

@@ -92,11 +92,10 @@ llCropBox = function(crs,
 
 for(DprojIter in 1:cycles) {
  suppressWarnings(pointsTransIn <- 
-  terra::crds(project(LLpoints,  crs, partial=FALSE)))
+  .finiteCrds(project(LLpoints,  crs, partial=FALSE)))
 
 
- pointsInRegion = is.finite(pointsTransIn[[1]]) &
-  is.finite(pointsTransIn[[2]]) & abs(pointsTransIn[,1]) < crop.distance  &
+ pointsInRegion = abs(pointsTransIn[,1]) < crop.distance  &
     abs(pointsTransIn[,2]) < crop.distance 
 
 
@@ -170,10 +169,14 @@ regionTransPoly2 = terra::densify(
 
   # border of crs transformed to LL
 borderLL1 = terra::geom(suppressWarnings(project(terra::as.points(regionTransPoly1), crsLL)))
-borderLL1 = terra::vect(borderLL1[!is.nan(borderLL1[,'x']), ], crs=crsLL)
+borderLL1 = borderLL1[stats::complete.cases(borderLL1[, c('x', 'y')]) &
+  is.finite(borderLL1[, 'x']) & is.finite(borderLL1[, 'y']), , drop=FALSE]
+borderLL1 = terra::vect(borderLL1, crs=crsLL)
 
 borderLL2 = terra::geom(suppressWarnings(project(terra::as.points(regionTransPoly2), crsLL)))
-borderLL2 = terra::vect(borderLL2[!is.nan(borderLL2[,'x']), ], crs=crsLL)
+borderLL2 = borderLL2[stats::complete.cases(borderLL2[, c('x', 'y')]) &
+  is.finite(borderLL2[, 'x']) & is.finite(borderLL2[, 'y']), , drop=FALSE]
+borderLL2 = terra::vect(borderLL2, crs=crsLL)
 
 
 
@@ -190,8 +193,8 @@ theBreaks2 = diff(sort(unique(c(0,whereIsJump2a,whereIsJump2b, length(borderLL2)
 borderLLsplit1 = split(borderLL1, rep(1:length(theBreaks1), theBreaks1))
 borderLLsplit2 = split(borderLL2, rep(1:length(theBreaks2), theBreaks2))
 
-borderLLsplit1 = borderLLsplit1[unlist(lapply(borderLLsplit1, function(xx) nrow(terra::crds(xx))))>0]
-borderLLsplit2 = borderLLsplit2[unlist(lapply(borderLLsplit2, function(xx) nrow(terra::crds(xx))))>0]
+borderLLsplit1 = borderLLsplit1[unlist(lapply(borderLLsplit1, function(xx) nrow(.finiteCrds(xx))))>0]
+borderLLsplit2 = borderLLsplit2[unlist(lapply(borderLLsplit2, function(xx) nrow(.finiteCrds(xx))))>0]
 
 # data(worldMap);worldMap = unwrap(worldMap);plot(borderLL2, col='white');plot(project(worldMap, crsLL), add=TRUE);for(D in 1:length(borderLLsplit2)) {plot(as.lines(borderLLsplit2[[D]]), add=TRUE, col=1+D, lwd=3)};for(D in 1:length(borderLLsplit1)) {plot(as.lines(borderLLsplit1[[D]]), add=TRUE, col=1+D, lwd=1)}   
 

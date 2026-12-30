@@ -53,35 +53,49 @@ scaleBar = function(crs,
 			), crs=crs(crs))
 
 
-		xll = terra::project(xpoints, crsLL)
+		xll = suppressWarnings(terra::project(xpoints, crsLL))
+		xllCrds = .finiteCrds(xll)
 
 	
 # how long (in m) is our target dash
-	dashTargetDist = as.matrix(terra::distance(xll))[1,2]
+	if(nrow(xllCrds) >= 2) {
+		dashTargetDist = as.matrix(terra::distance(
+			terra::vect(xllCrds, crs=crsLL)))[1,2]
+	} else {
+		dashTargetDist = NA_real_
+	}
 	desiredLen = strwidth("m")*forLegend$seg.len 
 	
-	theb = log10(dashTargetDist)
-	candidates = 10^c(floor(theb), ceiling(theb))
-	candidates = c(candidates[1]*c(1,2,5), candidates[2])
-	dashRoundedDist = candidates[
-			order(abs(candidates - dashTargetDist))[1]
-	]
-	dashRoundedWidth = dashTargetWidth * dashRoundedDist /
-			dashTargetDist
-	
-	# seg.len gets multipled by 
-	# cex * par("cex") * xinch(par('cin')[1L], warn.log = FALSE)
-	# in graphics::legend
-	forLegend$seg.len = dashRoundedWidth / (
-				forLegend$cex * par('cex') * graphics::xinch(par('cin')[1L], warn.log = FALSE)
-				)
+	if(is.finite(dashTargetDist) && dashTargetDist > 0) {
+		theb = log10(dashTargetDist)
+		candidates = 10^c(floor(theb), ceiling(theb))
+		candidates = c(candidates[1]*c(1,2,5), candidates[2])
+		dashRoundedDist = candidates[
+				order(abs(candidates - dashTargetDist))[1]
+		]
+		dashRoundedWidth = dashTargetWidth * dashRoundedDist /
+				dashTargetDist
 		
-	if(dashRoundedDist >1100) {
+		# seg.len gets multipled by 
+		# cex * par("cex") * xinch(par('cin')[1L], warn.log = FALSE)
+		# in graphics::legend
+		forLegend$seg.len = dashRoundedWidth / (
+					forLegend$cex * par('cex') * graphics::xinch(par('cin')[1L], warn.log = FALSE)
+					)
+	} else {
+		dashRoundedDist = NA_real_
+	}
+		
+	if(is.finite(dashRoundedDist) && dashRoundedDist >1100) {
 		lunits="km"
 		segdistPrint = dashRoundedDist / 1000
-	} else {
+	} else if(is.finite(dashRoundedDist)) {
 		lunits="m"
     segdistPrint = dashRoundedDist
+	} else {
+		lunits = ""
+		segdistPrint = ""
+		noScale = TRUE
 	}
 
 	eps = 0.175
@@ -200,19 +214,26 @@ if(!noScale) {
 						crs = crs(xll)
 				)
 				
-		xll = terra::project(xpoints, crsLL)
-				
+		xll = suppressWarnings(terra::project(xpoints, crsLL))
+		xllCrds = .finiteCrds(xll)
 
-  xll = rbind(xll,
-      vect(
-          terra::crds(xll)+c(0,1),
-      crs=crsLL)
-  )
-  
-   xpoints2 = terra::project(xll, crs)
-
-  thediff=apply(terra::crds(xpoints2), 2,diff)
-  north=atan(thediff[1]/thediff[2])+pi*(thediff[2]<0)
+  north = NA_real_
+  if(nrow(xllCrds) >= 1) {
+    xll = rbind(
+        terra::vect(xllCrds, crs=crsLL),
+        terra::vect(xllCrds + c(0,1), crs=crsLL)
+    )
+    xpoints2 = suppressWarnings(terra::project(xll, crs))
+    xy2 = .finiteCrds(xpoints2)
+    if(nrow(xy2) >= 2) {
+      thediff=apply(xy2[1:2, , drop=FALSE], 2, diff)
+      north=atan(thediff[1]/thediff[2])+pi*(thediff[2]<0)
+    }
+  }
+  if(!is.finite(north)) {
+    noArrow = TRUE
+    north = 0
+  }
   
   theN = theN * exp(-1i*north)
   theHat = theHat * exp(-1i*north)
